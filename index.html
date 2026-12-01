@@ -78,7 +78,11 @@
 
         /* Gaya Kertas Dokumen Word / A4 di Live Preview (Tetap Kertas Putih Formal) */
         .word-paper {
-            font-family: 'Calibri', 'Carlito', 'Arial', sans-serif;
+            --doc-font-family: 'Calibri', 'Carlito', 'Arial', sans-serif;
+            --doc-font-size: 11pt;
+            --doc-caption-size: 10.5pt;
+            font-family: var(--doc-font-family);
+            font-size: var(--doc-font-size);
             color: #000000;
             background: #FFFFFF;
             box-shadow: 0 14px 35px -8px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
@@ -92,7 +96,8 @@
         .word-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 11pt;
+            font-family: var(--doc-font-family);
+            font-size: var(--doc-font-size);
             color: #000000;
         }
         .word-table th,
@@ -141,7 +146,8 @@
         }
         .word-photo-table tr.caption-row td {
             padding: 3px 6px;
-            font-size: 10.5pt;
+            font-family: var(--doc-font-family);
+            font-size: var(--doc-caption-size);
             font-weight: 500;
             background-color: #FFFFFF;
             min-height: 24px;
@@ -592,6 +598,43 @@
                         Tutup
                     </button>
                 </div>
+            </div>
+
+            <!-- Toolbar Pengaturan Tipografi Dokumen Sebelum Export -->
+            <div class="no-print mb-2.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex items-center gap-1.5">
+                        <label for="preview-font-family" class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Jenis Font:</label>
+                        <select id="preview-font-family" onchange="updateDocTypography('docFontFamily', this.value)"
+                            class="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange cursor-pointer">
+                            <option value="Calibri">Calibri</option>
+                            <option value="Arial">Arial</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Verdana">Verdana</option>
+                            <option value="Tahoma">Tahoma</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Inter">Inter</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <label for="preview-font-size" class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Ukuran Font:</label>
+                        <select id="preview-font-size" onchange="updateDocTypography('docFontSize', this.value)"
+                            class="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange cursor-pointer">
+                            <option value="9">9 pt</option>
+                            <option value="10">10 pt</option>
+                            <option value="10.5">10.5 pt</option>
+                            <option value="11">11 pt (Default)</option>
+                            <option value="11.5">11.5 pt</option>
+                            <option value="12">12 pt</option>
+                            <option value="13">13 pt</option>
+                            <option value="14">14 pt</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="button" onclick="resetDocTypography()" title="Kembalikan ke Calibri 11 pt"
+                    class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold transition cursor-pointer">
+                    Reset Font
+                </button>
             </div>
 
             <!-- Kertas A4 Putih Realistis -->
@@ -1461,6 +1504,8 @@
                 area: 'Mataram',
                 workMode: 'WFO',
                 reportDate: '2026-11-05',
+                docFontFamily: 'Calibri',
+                docFontSize: 11,
                 openingText: DEFAULT_OPENING,
                 closingText: DEFAULT_CLOSING,
                 rows: [
@@ -1551,10 +1596,52 @@
                 area: '',
                 workMode: 'WFO',
                 reportDate: getTodayDateString(),
+                docFontFamily: 'Calibri',
+                docFontSize: 11,
                 openingText: DEFAULT_OPENING,
                 closingText: DEFAULT_CLOSING,
                 rows: []
             };
+        }
+
+        const DOC_FONT_STACKS = {
+            'Calibri': "'Calibri', 'Carlito', 'Arial', sans-serif",
+            'Arial': "'Arial', 'Helvetica', sans-serif",
+            'Times New Roman': "'Times New Roman', 'Times', serif",
+            'Verdana': "'Verdana', 'Geneva', sans-serif",
+            'Tahoma': "'Tahoma', 'Geneva', sans-serif",
+            'Georgia': "'Georgia', serif",
+            'Inter': "'Inter', 'Arial', sans-serif"
+        };
+
+        function getDocTypography() {
+            const family = DOC_FONT_STACKS[appState.docFontFamily] ? appState.docFontFamily : 'Calibri';
+            const parsedSize = parseFloat(appState.docFontSize);
+            const sizePt = Number.isFinite(parsedSize) && parsedSize >= 8 && parsedSize <= 18 ? parsedSize : 11;
+            const captionPt = Math.max(8, Number((sizePt - 0.5).toFixed(1)));
+            return {
+                family,
+                cssFamily: DOC_FONT_STACKS[family],
+                sizePt,
+                captionPt,
+                docxSize: Math.round(sizePt * 2),
+                docxCaptionSize: Math.round(captionPt * 2)
+            };
+        }
+
+        function updateDocTypography(key, value) {
+            appState[key] = key === 'docFontSize' ? parseFloat(value) : value;
+            renderLivePreview();
+            scheduleAutoSave();
+        }
+
+        function resetDocTypography() {
+            appState.docFontFamily = 'Calibri';
+            appState.docFontSize = 11;
+            syncConfigInputs();
+            renderLivePreview();
+            scheduleAutoSave();
+            showToast('Font dokumen dikembalikan ke Calibri 11 pt.', 'info');
         }
 
         let appState = createEmptyState();
@@ -1915,6 +2002,12 @@
             const closingInput = document.getElementById('input-closing');
             if (openingInput) openingInput.value = appState.openingText || DEFAULT_OPENING;
             if (closingInput) closingInput.value = appState.closingText || DEFAULT_CLOSING;
+
+            const typo = getDocTypography();
+            const fontFamilySelect = document.getElementById('preview-font-family');
+            const fontSizeSelect = document.getElementById('preview-font-size');
+            if (fontFamilySelect) fontFamilySelect.value = typo.family;
+            if (fontSizeSelect) fontSizeSelect.value = String(typo.sizePt);
             updateFilenameBadge();
         }
 
@@ -2478,6 +2571,13 @@
             const container = document.getElementById('word-document-preview');
             if (!container) return;
 
+            const typo = getDocTypography();
+            container.style.setProperty('--doc-font-family', typo.cssFamily);
+            container.style.setProperty('--doc-font-size', `${typo.sizePt}pt`);
+            container.style.setProperty('--doc-caption-size', `${typo.captionPt}pt`);
+            container.style.fontFamily = typo.cssFamily;
+            container.style.fontSize = `${typo.sizePt}pt`;
+
             const formattedDate = getFormattedDateTitle();
             const rawOpening = (appState.openingText || DEFAULT_OPENING)
                 .replace(/\{MODE\}/g, appState.workMode || 'WFO')
@@ -2485,12 +2585,12 @@
 
             const openingHtml = rawOpening
                 .split('\n')
-                .map(line => `<p style="margin: 0 0 6px 0; font-size: 11pt; line-height: 1.4;">${escapeHtml(line)}</p>`)
+                .map(line => `<p style="margin: 0 0 6px 0; font-size: ${typo.sizePt}pt; line-height: 1.4;">${escapeHtml(line)}</p>`)
                 .join('');
 
             const closingHtml = (appState.closingText || DEFAULT_CLOSING)
                 .split('\n')
-                .map(line => `<p style="margin: 12px 0 0 0; font-size: 11pt; line-height: 1.4;">${escapeHtml(line)}</p>`)
+                .map(line => `<p style="margin: 12px 0 0 0; font-size: ${typo.sizePt}pt; line-height: 1.4;">${escapeHtml(line)}</p>`)
                 .join('');
 
             const tableRowsHtml = appState.rows.map((row, idx) => {
@@ -2518,7 +2618,7 @@
                 if (validPhotos.length === 0) {
                     return `
                         <div class="site-photo-block" style="margin-top: ${topMargin};">
-                            <div class="site-photo-title" style="font-weight: 700; font-size: 11pt; margin-bottom: 2px; text-align: center;">${siteHeading}</div>
+                            <div class="site-photo-title" style="font-weight: 700; font-size: ${typo.sizePt}pt; margin-bottom: 2px; text-align: center;">${siteHeading}</div>
                             <table class="word-photo-table">
                                 <tr>
                                     <td style="height: 80px; color: #94A3B8; font-size: 9.5pt;">(Belum ada foto diunggah)</td>
@@ -2556,7 +2656,7 @@
 
                 return `
                     <div class="site-photo-block" style="margin-top: ${topMargin};">
-                        <div class="site-photo-title" style="font-weight: 700; font-size: 11pt; margin-bottom: 2px; text-align: center;">${siteHeading}</div>
+                        <div class="site-photo-title" style="font-weight: 700; font-size: ${typo.sizePt}pt; margin-bottom: 2px; text-align: center;">${siteHeading}</div>
                         <table class="word-photo-table">
                             ${pairRowsHtml}
                         </table>
@@ -2747,8 +2847,14 @@
             pdfStage.style.padding = '0';
             pdfStage.style.pointerEvents = 'none';
 
+            const typo = getDocTypography();
             const clonedPaper = document.createElement('div');
             clonedPaper.className = 'word-paper';
+            clonedPaper.style.setProperty('--doc-font-family', typo.cssFamily);
+            clonedPaper.style.setProperty('--doc-font-size', `${typo.sizePt}pt`);
+            clonedPaper.style.setProperty('--doc-caption-size', `${typo.captionPt}pt`);
+            clonedPaper.style.fontFamily = typo.cssFamily;
+            clonedPaper.style.fontSize = `${typo.sizePt}pt`;
             clonedPaper.style.width = '680px';
             clonedPaper.style.maxWidth = '680px';
             clonedPaper.style.boxSizing = 'border-box';
@@ -2970,6 +3076,7 @@
                     .replace(/\{MODE\}/g, appState.workMode || 'WFO')
                     .replace(/\{TANGGAL\}/g, formattedDate);
 
+                const typo = getDocTypography();
                 const docChildren = [];
 
                 // 1. Paragraf Pembuka
@@ -2979,8 +3086,8 @@
                         children: [
                             new TextRun({
                                 text: line,
-                                font: 'Calibri',
-                                size: 22
+                                font: typo.family,
+                                size: typo.docxSize
                             })
                         ]
                     }));
@@ -3005,8 +3112,8 @@
                                     new TextRun({
                                         text: title,
                                         bold: true,
-                                        font: 'Calibri',
-                                        size: 22
+                                        font: typo.family,
+                                        size: typo.docxSize
                                     })
                                 ]
                             })
@@ -3047,8 +3154,8 @@
                                     children: [
                                         new TextRun({
                                             text: val,
-                                            font: 'Calibri',
-                                            size: 22
+                                            font: typo.family,
+                                            size: typo.docxSize
                                         })
                                     ]
                                 })
@@ -3077,8 +3184,8 @@
                             new TextRun({
                                 text: siteTitle,
                                 bold: true,
-                                font: 'Calibri',
-                                size: 22
+                                font: typo.family,
+                                size: typo.docxSize
                             })
                         ]
                     }));
@@ -3148,8 +3255,8 @@
                                         children: [
                                             new TextRun({
                                                 text: photo ? (photo.caption || '') : '',
-                                                font: 'Calibri',
-                                                size: 21
+                                                font: typo.family,
+                                                size: typo.docxCaptionSize
                                             })
                                         ]
                                     })
@@ -3175,8 +3282,8 @@
                         children: [
                             new TextRun({
                                 text: line,
-                                font: 'Calibri',
-                                size: 22
+                                font: typo.family,
+                                size: typo.docxSize
                             })
                         ]
                     }));
