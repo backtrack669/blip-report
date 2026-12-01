@@ -866,6 +866,14 @@
                     <input type="text" id="dsave-folder-name" placeholder="BLIP Daily Reports"
                         class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
                     <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Folder dibuat otomatis jika belum ada. Kosongkan untuk menyimpan di root Drive.</p>
+                    <label for="dsave-date-subfolder" class="mt-2 flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" id="dsave-date-subfolder" checked onchange="updateDriveSavePathPreview()"
+                            class="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-blip-orange focus:ring-blip-orange">
+                        <span class="text-xs text-slate-700 dark:text-slate-300">
+                            Buat subfolder per tanggal laporan
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Lokasi: <span id="dsave-path-preview" class="font-mono"></span></span>
+                        </span>
+                    </label>
                 </div>
 
                 <div>
@@ -3857,7 +3865,12 @@
             const clientInput = document.getElementById('dsave-client-id');
             const folderInput = document.getElementById('dsave-folder-name');
             if (clientInput) clientInput.value = googleImportState.clientId;
-            if (folderInput) folderInput.value = typeof prefs.folderName === 'string' ? prefs.folderName : DEFAULT_DRIVE_FOLDER;
+            if (folderInput) {
+                folderInput.value = typeof prefs.folderName === 'string' ? prefs.folderName : DEFAULT_DRIVE_FOLDER;
+                folderInput.oninput = updateDriveSavePathPreview;
+            }
+            document.getElementById('dsave-date-subfolder').checked = prefs.dateSubfolder !== false;
+            updateDriveSavePathPreview();
             if (prefs.format) {
                 const radio = document.querySelector(`input[name="dsave-format"][value="${prefs.format}"]`);
                 if (radio) radio.checked = true;
@@ -3914,26 +3927,50 @@
             return res.json();
         }
 
-        async function ensureDriveFolder(folderName, token) {
-            if (!folderName) return null;
-            if (driveSaveState.folderCache[folderName]) return driveSaveState.folderCache[folderName];
+        async function ensureDriveFolder(folderName, token, parentId = null) {
+            if (!folderName) return parentId;
+            const cacheKey = `${parentId || 'root'}/${folderName}`;
+            if (driveSaveState.folderCache[cacheKey]) return driveSaveState.folderCache[cacheKey];
 
             const escaped = folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-            const q = `name='${escaped}' and mimeType='${FOLDER_MIME}' and trashed=false`;
+            const q = `name='${escaped}' and mimeType='${FOLDER_MIME}' and trashed=false and '${parentId || 'root'}' in parents`;
             const listUrl = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=1&spaces=drive`;
             const found = await driveApiFetch(listUrl, { method: 'GET' }, token);
 
             let folderId = found.files && found.files[0] ? found.files[0].id : null;
             if (!folderId) {
+                const metadata = { name: folderName, mimeType: FOLDER_MIME };
+                if (parentId) metadata.parents = [parentId];
                 const created = await driveApiFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: folderName, mimeType: FOLDER_MIME })
+                    body: JSON.stringify(metadata)
                 }, token);
                 folderId = created.id;
             }
-            driveSaveState.folderCache[folderName] = folderId;
+            driveSaveState.folderCache[cacheKey] = folderId;
             return folderId;
+        }
+
+        function getReportDateFolderName() {
+            const raw = appState.reportDate || getTodayDateString();
+            return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : getTodayDateString();
+        }
+
+        function getDriveSavePathSegments() {
+            const folderName = (document.getElementById('dsave-folder-name').value || '').trim();
+            const useDateSubfolder = document.getElementById('dsave-date-subfolder').checked;
+            const segments = [];
+            if (folderName) segments.push(folderName);
+            if (useDateSubfolder) segments.push(getReportDateFolderName());
+            return { folderName, useDateSubfolder, segments };
+        }
+
+        function updateDriveSavePathPreview() {
+            const el = document.getElementById('dsave-path-preview');
+            if (!el) return;
+            const { segments } = getDriveSavePathSegments();
+            el.textContent = ['My Drive', ...segments].join(' / ');
         }
 
         async function uploadBlobToDrive({ blob, filename, mimeType }, folderId, token) {
@@ -3955,7 +3992,7 @@
             if (driveSaveState.busy) return;
 
             const clientId = (document.getElementById('dsave-client-id').value || '').trim();
-            const folderName = (document.getElementById('dsave-folder-name').value || '').trim();
+            const { folderName, useDateSubfolder, segments } = getDriveSavePathSegments();
             const formatEl = document.querySelector('input[name="dsave-format"]:checked');
             const format = formatEl ? formatEl.value : 'pdf';
 
@@ -3975,7 +4012,7 @@
                     }));
                 } catch (e) {}
             }
-            persistDriveSavePrefs({ folderName, format });
+            persistDriveSavePrefs({ folderName, format, dateSubfolder: useDateSubfolder });
 
             const confirmBtn = document.getElementById('dsave-confirm-btn');
             const confirmLabel = document.getElementById('dsave-confirm-label');
@@ -3996,10 +4033,15 @@
 
                 confirmLabel.textContent = 'Mengunggah...';
                 setDriveSaveStatus('info', `Mengunggah <strong>${escapeHtml(generated.filename)}</strong> ke Google Drive...`);
-                const folderId = await ensureDriveFolder(folderName, token);
+                let folderId = null;
+                for (const segment of segments) {
+                    folderId = await ensureDriveFolder(segment, token, folderId);
+                }
                 const uploaded = await uploadBlobToDrive(generated, folderId, token);
 
-                const location = folderName ? `folder <strong>${escapeHtml(folderName)}</strong>` : 'root Drive';
+                const location = segments.length
+                    ? `folder <strong>${escapeHtml(segments.join(' / '))}</strong>`
+                    : 'root Drive';
                 const link = uploaded.webViewLink
                     ? ` <a href="${escapeHtml(uploaded.webViewLink)}" target="_blank" rel="noopener noreferrer" class="font-bold underline">Buka di Drive</a>`
                     : '';
