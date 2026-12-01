@@ -1612,6 +1612,11 @@
         }
 
         function normalizeRow(row) {
+            const photos = Array.isArray(row && row.photos)
+                ? row.photos.filter(p => p && typeof p.dataUrl === 'string')
+                : [];
+            const rawMax = row && Number.isFinite(Number(row.maxPhotos)) ? Number(row.maxPhotos) : 6;
+            const maxPhotos = Math.max(6, rawMax, Math.ceil(photos.length / 2) * 2);
             return {
                 id: row && row.id ? row.id : uid('row'),
                 type: row && row.type === 'site' ? 'site' : 'office',
@@ -1622,10 +1627,8 @@
                 endTime: row && typeof row.endTime === 'string' ? row.endTime : '',
                 status: row && typeof row.status === 'string' ? row.status : '',
                 remarks: row && typeof row.remarks === 'string' ? row.remarks : '',
-                maxPhotos: row && row.maxPhotos === 8 ? 8 : 6,
-                photos: Array.isArray(row && row.photos)
-                    ? row.photos.filter(p => p && typeof p.dataUrl === 'string')
-                    : []
+                maxPhotos,
+                photos
             };
         }
 
@@ -2383,19 +2386,19 @@
             if (!row) return;
             row.photos = (row.photos || []).filter(Boolean);
 
+            // Jika memilih banyak file sekaligus atau mengisi slot kosong, tambahkan semuanya berurutan
+            if (fileList.length > 1 || slotIndex >= row.photos.length) {
+                const addedCount = await addImageBlobsToRow(rowId, Array.from(fileList));
+                if (addedCount > 0) {
+                    showToast(`${addedCount} foto berhasil ditambahkan.`, 'success');
+                }
+                return;
+            }
+
             try {
                 const compressed = await compressImageFile(fileList[0]);
-                // Cegah sparse array: jika slot kosong di belakang diklik lebih dulu,
-                // masukkan berurutan ke indeks berikutnya.
-                const targetIndex = slotIndex < row.photos.length ? slotIndex : row.photos.length;
-                if (targetIndex >= row.maxPhotos) {
-                    showToast(`Slot foto sudah penuh (${row.maxPhotos} foto).`, 'warning');
-                    return;
-                }
-                const existingCaption = row.photos[targetIndex]
-                    ? row.photos[targetIndex].caption
-                    : '';
-                row.photos[targetIndex] = {
+                const existingCaption = row.photos[slotIndex] ? row.photos[slotIndex].caption : '';
+                row.photos[slotIndex] = {
                     id: uid('photo'),
                     dataUrl: compressed.dataUrl,
                     width: compressed.width,
@@ -2404,7 +2407,7 @@
                 };
                 renderAll();
                 scheduleAutoSave();
-                showToast(`Foto #${targetIndex + 1} berhasil dimuat.`, 'success');
+                showToast(`Foto #${slotIndex + 1} berhasil diperbarui.`, 'success');
             } catch (err) {
                 showToast('Gagal memproses gambar.', 'error');
             }
@@ -2420,9 +2423,14 @@
             if (!row || !Array.isArray(blobs) || blobs.length === 0) return 0;
             row.photos = (row.photos || []).filter(Boolean);
 
+            // Otomatis perluas jumlah slot (kelipatan 2) jika foto yang diupload melebihi slot saat ini
+            const neededTotal = row.photos.length + blobs.length;
+            if (neededTotal > row.maxPhotos) {
+                row.maxPhotos = Math.max(6, Math.ceil(neededTotal / 2) * 2);
+            }
+
             let addedCount = 0;
             for (const blob of blobs) {
-                if (row.photos.length >= row.maxPhotos) break;
                 try {
                     const compressed = await compressImageFile(blob);
                     row.photos.push({
@@ -2447,9 +2455,6 @@
             const addedCount = await addImageBlobsToRow(rowId, Array.from(fileList));
             if (addedCount > 0) {
                 showToast(`${addedCount} foto berhasil ditambahkan.`, 'success');
-            } else {
-                const row = appState.rows.find(r => r.id === rowId);
-                showToast(`Slot foto sudah penuh (${row ? row.maxPhotos : 6} foto).`, 'warning');
             }
         }
 
@@ -2549,8 +2554,8 @@
                             <i data-lucide="folder-open" class="w-5 h-5 text-amber-500 group-hover:text-blip-orange mb-1 transition"></i>
                             <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 group-hover:text-blip-orange">Foto #${i + 1}</span>
                             <span class="text-[10px] text-slate-400 dark:text-slate-500">Folder lokal / Drive / Photos</span>
-                            <input type="file" id="single-file-${row.id}-${i}" accept="image/*" class="hidden"
-                                onchange="handleSingleSlotFile('${row.id}', ${i}, this.files)">
+                            <input type="file" id="single-file-${row.id}-${i}" accept="image/*" multiple class="hidden"
+                                onchange="handleSingleSlotFile('${row.id}', ${i}, this.files); this.value=''">
                         </div>
                     `);
                 }
@@ -2598,7 +2603,7 @@
                                 <span>Folder Lokal</span>
                             </button>
                             <input type="file" id="multi-file-${row.id}" accept="image/*" multiple class="hidden"
-                                onchange="handleMultiFiles('${row.id}', this.files)">
+                                onchange="handleMultiFiles('${row.id}', this.files); this.value=''">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2.5">
