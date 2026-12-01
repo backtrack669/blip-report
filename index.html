@@ -320,6 +320,12 @@
                         <i data-lucide="file-down" class="w-4 h-4"></i>
                         <span>Download .DOCX</span>
                     </button>
+
+                    <button type="button" id="btn-save-drive" onclick="openDriveSaveModal()" title="Simpan Laporan ke Google Drive"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                        <span>Simpan ke Drive</span>
+                    </button>
                 </div>
 
                 <!-- Tombol Aksi Ringkas di Mobile -->
@@ -337,6 +343,10 @@
                         class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-blip-orange hover:bg-blip-orangeHover text-white text-xs font-bold transition cursor-pointer">
                         <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
                         <span>.DOCX</span>
+                    </button>
+                    <button type="button" onclick="openDriveSaveModal()" title="Simpan ke Google Drive" aria-label="Simpan ke Google Drive"
+                        class="p-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
                     </button>
                 </div>
 
@@ -808,6 +818,79 @@
             </div>
         </div>
     </section>
+
+    <!-- ================================================================== -->
+    <!-- MODAL SIMPAN LAPORAN KE GOOGLE DRIVE                               -->
+    <!-- ================================================================== -->
+    <div id="drive-save-modal" role="dialog" aria-modal="true" aria-labelledby="dsave-title" onclick="if(event.target === this) closeDriveSaveModal()" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-5">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] flex flex-col border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+            <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-800/50">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="p-2 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 id="dsave-title" class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">Simpan ke Google Drive</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">File dibuat dari Live Preview lalu diunggah ke Drive Anda</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeDriveSaveModal()" title="Tutup" aria-label="Tutup"
+                    class="p-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+                <div id="dsave-file-protocol-warn" class="hidden rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                    <strong>Mode Lokal (<code>file://</code>):</strong> Login Google tidak berjalan dari <code>file://</code>. Buka halaman lewat <code>http://localhost</code> atau HTTPS.
+                </div>
+
+                <fieldset>
+                    <legend class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1.5">Format File</legend>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2.5 cursor-pointer has-[:checked]:border-blip-orange has-[:checked]:bg-orange-50 dark:has-[:checked]:bg-orange-950/30 transition">
+                            <input type="radio" name="dsave-format" value="pdf" checked class="accent-blip-orange">
+                            <i data-lucide="file-text" class="w-4 h-4 text-emerald-600"></i>
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">.PDF</span>
+                        </label>
+                        <label class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2.5 cursor-pointer has-[:checked]:border-blip-orange has-[:checked]:bg-orange-50 dark:has-[:checked]:bg-orange-950/30 transition">
+                            <input type="radio" name="dsave-format" value="docx" class="accent-blip-orange">
+                            <i data-lucide="file-down" class="w-4 h-4 text-blip-orange"></i>
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">.DOCX</span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <div>
+                    <label for="dsave-folder-name" class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">Nama Folder di Drive</label>
+                    <input type="text" id="dsave-folder-name" placeholder="BLIP Daily Reports"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Folder dibuat otomatis jika belum ada. Kosongkan untuk menyimpan di root Drive.</p>
+                </div>
+
+                <div>
+                    <label for="dsave-client-id" class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">Google OAuth 2.0 Client ID</label>
+                    <input type="text" id="dsave-client-id" placeholder="1234567890-abcdef.apps.googleusercontent.com"
+                        class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blip-orange">
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Sama dengan Client ID untuk Import Foto. Pastikan <strong>Google Drive API</strong> aktif dan origin aplikasi terdaftar di <em>Authorized JavaScript origins</em>.</p>
+                </div>
+
+                <div id="dsave-status" role="status" aria-live="polite" class="hidden rounded-xl border px-3 py-2.5 text-xs leading-relaxed"></div>
+            </div>
+
+            <div class="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50/80 dark:bg-slate-800/50">
+                <button type="button" onclick="closeDriveSaveModal()"
+                    class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold transition cursor-pointer">
+                    Tutup
+                </button>
+                <button type="button" id="dsave-confirm-btn" onclick="saveReportToDrive()"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                    <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                    <span id="dsave-confirm-label">Unggah ke Drive</span>
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- ================================================================== -->
     <!-- MODAL IMPORT FOTO DARI GOOGLE DRIVE & GOOGLE PHOTOS                -->
@@ -2794,7 +2877,8 @@
         // ====================================================================
         // GENERATOR & EXPORT FILE PDF LANGSUNG SESUAI LIVE PREVIEW
         // ====================================================================
-        async function generateAndDownloadPdf() {
+        async function generateAndDownloadPdf(destination = 'download') {
+            let generatedResult = null;
             const [composedHeaderUrl, composedFooterUrl] = await Promise.all([
                 composeBlipHeaderPng(),
                 composeBlipFooterPng()
@@ -2988,8 +3072,12 @@
                     }
                 }
 
-                pdf.save(filename);
-                showToast(`File "${filename}" berhasil diunduh.`, 'success');
+                if (destination === 'drive') {
+                    generatedResult = { blob: pdf.output('blob'), filename, mimeType: 'application/pdf' };
+                } else {
+                    pdf.save(filename);
+                    showToast(`File "${filename}" berhasil diunduh.`, 'success');
+                }
             } catch (err) {
                 console.error('Export PDF error:', err);
                 showToast(`Gagal mengekspor .PDF: ${err.message}`, 'error');
@@ -3010,6 +3098,7 @@
                 }
                 lucide.createIcons();
             }
+            return generatedResult;
         }
 
         // ====================================================================
@@ -3026,10 +3115,11 @@
             return bytes;
         }
 
-        async function generateAndDownloadDocx() {
+        async function generateAndDownloadDocx(destination = 'download') {
+            let generatedResult = null;
             if (typeof window.docx === 'undefined') {
                 showToast('Library pembuat .DOCX masih dimuat, silakan coba beberapa detik lagi.', 'warning');
-                return;
+                return null;
             }
 
             const btnDesktop = document.getElementById('btn-download-docx');
@@ -3451,16 +3541,24 @@
 
                 const blob = await Packer.toBlob(doc);
                 const filename = getGeneratedFilename('docx');
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = filename;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                if (destination === 'drive') {
+                    generatedResult = {
+                        blob,
+                        filename,
+                        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                    };
+                } else {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-                showToast(`File "${filename}" berhasil diunduh.`, 'success');
+                    showToast(`File "${filename}" berhasil diunduh.`, 'success');
+                }
             } catch (err) {
                 console.error('Export DOCX error:', err);
                 showToast(`Gagal mengekspor .DOCX: ${err.message}`, 'error');
@@ -3475,6 +3573,7 @@
                 }
                 lucide.createIcons();
             }
+            return generatedResult;
         }
 
         // ====================================================================
@@ -3705,6 +3804,216 @@
             if (!panel) return;
             const open = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
             panel.classList.toggle('hidden', !open);
+        }
+
+        // ---- SIMPAN LAPORAN KE GOOGLE DRIVE (UPLOAD) ----
+        const DRIVE_UPLOAD_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+        const DRIVE_SAVE_STORAGE_KEY = 'blip_drive_save_v1';
+        const DEFAULT_DRIVE_FOLDER = 'BLIP Daily Reports';
+        const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+        const driveSaveState = {
+            token: null,
+            tokenExpiresAt: 0,
+            folderCache: {},
+            busy: false
+        };
+
+        function loadDriveSavePrefs() {
+            try {
+                const raw = localStorage.getItem(DRIVE_SAVE_STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function persistDriveSavePrefs(prefs) {
+            try {
+                localStorage.setItem(DRIVE_SAVE_STORAGE_KEY, JSON.stringify(prefs));
+            } catch (e) {}
+        }
+
+        function handleDriveSaveKeyDown(e) {
+            if (e.key === 'Escape' && !driveSaveState.busy) closeDriveSaveModal();
+        }
+
+        function setDriveSaveStatus(type, html) {
+            const el = document.getElementById('dsave-status');
+            if (!el) return;
+            const styles = {
+                info: 'border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200',
+                success: 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200',
+                error: 'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
+            };
+            el.className = `rounded-xl border px-3 py-2.5 text-xs leading-relaxed ${styles[type] || styles.info}`;
+            el.innerHTML = html;
+        }
+
+        function openDriveSaveModal() {
+            loadGoogleConfig();
+            const prefs = loadDriveSavePrefs();
+
+            const clientInput = document.getElementById('dsave-client-id');
+            const folderInput = document.getElementById('dsave-folder-name');
+            if (clientInput) clientInput.value = googleImportState.clientId;
+            if (folderInput) folderInput.value = typeof prefs.folderName === 'string' ? prefs.folderName : DEFAULT_DRIVE_FOLDER;
+            if (prefs.format) {
+                const radio = document.querySelector(`input[name="dsave-format"][value="${prefs.format}"]`);
+                if (radio) radio.checked = true;
+            }
+
+            document.getElementById('dsave-file-protocol-warn')
+                .classList.toggle('hidden', window.location.protocol !== 'file:');
+            const statusEl = document.getElementById('dsave-status');
+            if (statusEl) statusEl.className = 'hidden';
+
+            const modal = document.getElementById('drive-save-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.addEventListener('keydown', handleDriveSaveKeyDown);
+            lucide.createIcons();
+        }
+
+        function closeDriveSaveModal() {
+            document.removeEventListener('keydown', handleDriveSaveKeyDown);
+            const modal = document.getElementById('drive-save-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        async function getDriveUploadToken() {
+            if (driveSaveState.token && Date.now() < driveSaveState.tokenExpiresAt) {
+                return driveSaveState.token;
+            }
+            const token = await requestGoogleAccessToken(DRIVE_UPLOAD_SCOPE);
+            driveSaveState.token = token;
+            driveSaveState.tokenExpiresAt = Date.now() + 50 * 60 * 1000;
+            return token;
+        }
+
+        async function driveApiFetch(url, options, token) {
+            const res = await fetch(url, {
+                ...options,
+                headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` }
+            });
+            if (res.status === 401) {
+                driveSaveState.token = null;
+                throw new Error('Sesi Google kedaluwarsa. Silakan coba unggah lagi.');
+            }
+            if (!res.ok) {
+                let detail = `${res.status} ${res.statusText}`;
+                try {
+                    const body = await res.json();
+                    if (body && body.error && body.error.message) detail = body.error.message;
+                } catch (e) {}
+                throw new Error(detail);
+            }
+            return res.json();
+        }
+
+        async function ensureDriveFolder(folderName, token) {
+            if (!folderName) return null;
+            if (driveSaveState.folderCache[folderName]) return driveSaveState.folderCache[folderName];
+
+            const escaped = folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const q = `name='${escaped}' and mimeType='${FOLDER_MIME}' and trashed=false`;
+            const listUrl = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=1&spaces=drive`;
+            const found = await driveApiFetch(listUrl, { method: 'GET' }, token);
+
+            let folderId = found.files && found.files[0] ? found.files[0].id : null;
+            if (!folderId) {
+                const created = await driveApiFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: folderName, mimeType: FOLDER_MIME })
+                }, token);
+                folderId = created.id;
+            }
+            driveSaveState.folderCache[folderName] = folderId;
+            return folderId;
+        }
+
+        async function uploadBlobToDrive({ blob, filename, mimeType }, folderId, token) {
+            const metadata = { name: filename, mimeType };
+            if (folderId) metadata.parents = [folderId];
+
+            const form = new FormData();
+            form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+            form.append('file', blob, filename);
+
+            return driveApiFetch(
+                'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',
+                { method: 'POST', body: form },
+                token
+            );
+        }
+
+        async function saveReportToDrive() {
+            if (driveSaveState.busy) return;
+
+            const clientId = (document.getElementById('dsave-client-id').value || '').trim();
+            const folderName = (document.getElementById('dsave-folder-name').value || '').trim();
+            const formatEl = document.querySelector('input[name="dsave-format"]:checked');
+            const format = formatEl ? formatEl.value : 'pdf';
+
+            if (!clientId) {
+                setDriveSaveStatus('error', 'Masukkan <strong>Google OAuth 2.0 Client ID</strong> terlebih dahulu.');
+                document.getElementById('dsave-client-id').focus();
+                return;
+            }
+
+            if (clientId !== googleImportState.clientId) {
+                googleImportState.clientId = clientId;
+                driveSaveState.token = null;
+                try {
+                    localStorage.setItem(GOOGLE_INTEGRATION_STORAGE_KEY, JSON.stringify({
+                        clientId: googleImportState.clientId,
+                        proxyUrl: googleImportState.proxyUrl
+                    }));
+                } catch (e) {}
+            }
+            persistDriveSavePrefs({ folderName, format });
+
+            const confirmBtn = document.getElementById('dsave-confirm-btn');
+            const confirmLabel = document.getElementById('dsave-confirm-label');
+            driveSaveState.busy = true;
+            confirmBtn.disabled = true;
+
+            try {
+                confirmLabel.textContent = 'Menghubungkan...';
+                setDriveSaveStatus('info', 'Meminta izin akses Google Drive...');
+                const token = await getDriveUploadToken();
+
+                confirmLabel.textContent = 'Membuat file...';
+                setDriveSaveStatus('info', `Membuat file <strong>.${format.toUpperCase()}</strong> dari Live Preview...`);
+                const generated = format === 'docx'
+                    ? await generateAndDownloadDocx('drive')
+                    : await generateAndDownloadPdf('drive');
+                if (!generated) throw new Error('File gagal dibuat. Periksa isi laporan lalu coba lagi.');
+
+                confirmLabel.textContent = 'Mengunggah...';
+                setDriveSaveStatus('info', `Mengunggah <strong>${escapeHtml(generated.filename)}</strong> ke Google Drive...`);
+                const folderId = await ensureDriveFolder(folderName, token);
+                const uploaded = await uploadBlobToDrive(generated, folderId, token);
+
+                const location = folderName ? `folder <strong>${escapeHtml(folderName)}</strong>` : 'root Drive';
+                const link = uploaded.webViewLink
+                    ? ` <a href="${escapeHtml(uploaded.webViewLink)}" target="_blank" rel="noopener noreferrer" class="font-bold underline">Buka di Drive</a>`
+                    : '';
+                setDriveSaveStatus('success', `<strong>${escapeHtml(uploaded.name || generated.filename)}</strong> tersimpan di ${location}.${link}`);
+                showToast('Laporan berhasil disimpan ke Google Drive.', 'success');
+            } catch (err) {
+                console.error('Drive upload error:', err);
+                setDriveSaveStatus('error', `Gagal menyimpan ke Drive: ${escapeHtml(err.message || String(err))}`);
+                showToast('Gagal menyimpan ke Google Drive.', 'error');
+            } finally {
+                driveSaveState.busy = false;
+                confirmBtn.disabled = false;
+                confirmLabel.textContent = 'Unggah ke Drive';
+            }
         }
 
         function getRemainingPhotoSlots(rowId) {
