@@ -3763,11 +3763,12 @@
         const GOOGLE_INTEGRATION_STORAGE_KEY = 'blip_google_integration_v1';
         const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
         const PHOTOS_PICKER_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+        const DEFAULT_GOOGLE_CLIENT_ID = '137191690726-9jlf5a2nnnmioo5n6j8otusd9ukhkubq.apps.googleusercontent.com';
 
         const googleImportState = {
             rowId: null,
             activeTab: 'drive',
-            clientId: '',
+            clientId: DEFAULT_GOOGLE_CLIENT_ID,
             proxyUrl: '',
             driveToken: null,
             photosToken: null,
@@ -3785,7 +3786,7 @@
                 const raw = localStorage.getItem(GOOGLE_INTEGRATION_STORAGE_KEY);
                 if (!raw) return;
                 const parsed = JSON.parse(raw);
-                if (typeof parsed.clientId === 'string') googleImportState.clientId = parsed.clientId;
+                if (typeof parsed.clientId === 'string' && parsed.clientId.trim()) googleImportState.clientId = parsed.clientId.trim();
                 if (typeof parsed.proxyUrl === 'string') googleImportState.proxyUrl = parsed.proxyUrl;
             } catch (e) {}
         }
@@ -3793,7 +3794,7 @@
         function saveGoogleConfig() {
             const clientInput = document.getElementById('gimport-client-id');
             const proxyInput = document.getElementById('gimport-proxy-url');
-            googleImportState.clientId = (clientInput ? clientInput.value : '').trim();
+            googleImportState.clientId = (clientInput ? clientInput.value : '').trim() || DEFAULT_GOOGLE_CLIENT_ID;
             googleImportState.proxyUrl = (proxyInput ? proxyInput.value : '').trim();
             try {
                 localStorage.setItem(GOOGLE_INTEGRATION_STORAGE_KEY, JSON.stringify({
